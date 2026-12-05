@@ -18,6 +18,19 @@ const text = (name, s) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(s
 const sample = ctx => join(ctx.fixtures, 'zip-sample.zip');
 
 export default {
+  async 'file-type'(page) {
+    await choose(page, [
+      { name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from([0xFF, 0xD8, 0xFF, 0xE0, 0, 16]) },
+      { name: 'data.txt', mimeType: 'text/plain', buffer: Buffer.from('a,b\n1,2\n3,4\n') },
+      { name: 'report.png', mimeType: 'image/png', buffer: Buffer.from('%PDF-1.7\n') },
+    ]);
+    await page.locator('.tool-body tbody tr').nth(2).waitFor();
+    const rows = await page.locator('.tool-body tbody tr').evaluateAll(trs => trs.map(tr => [...tr.cells].map(td => td.innerText)));
+    assert.equal(rows.length, 3);
+    assert.deepEqual(rows.map(r => [r[2], r[3]]), [['JPEG image', 'Image'], ['CSV table', 'CSV'], ['PDF document', 'PDF']]);
+    assert.match(rows[2][5], /\.png is wrong, should be \.pdf/);
+    assert.match(rows[2][6], /pdf-merge/);
+  },
   async 'zip-create'(page, ctx) {
     await choose(page, [text('a.txt', 'alpha '.repeat(100)), text('drop-me.txt', 'x'), text('ünï ✓.txt', 'unicode name')]);
     await page.getByRole('row', { name: /drop-me\.txt/ }).getByRole('button', { name: 'Remove' }).click();

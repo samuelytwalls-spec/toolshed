@@ -67,8 +67,22 @@ if (runSmoke) {
       },
       async pasteSuggests() {
         await page.goto(base + '#/'); await page.waitForSelector('.drop');
-        await page.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', 'hello world'); window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d })); });
-        await page.waitForSelector('h2:has-text("Tools for pasted text")');
+        await page.evaluate(() => { const d = new DataTransfer(); d.setData('text/plain', '{"a": [1, 2]}'); window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d })); });
+        await page.waitForSelector('[data-detected=json]');
+        if (!(await page.locator('.kind.on').innerText()).includes('JSON')) throw new Error('JSON chip not highlighted');
+        await page.locator('.grid .card', { hasText: 'JSON Formatter' }).first().click();
+        await page.waitForFunction(() => document.querySelector('textarea[aria-label=Output]')?.value.includes('"a": ['));
+      },
+      async dropDetects() {
+        // A PDF saved with a .jpg name: detected by content, flagged, and PDF tools offered.
+        await page.goto(base + '#/'); await page.waitForSelector('.drop');
+        await page.evaluate(() => {
+          const d = new DataTransfer(); d.items.add(new File(['%PDF-1.4\n%fake'], 'scan.jpg', { type: 'image/jpeg' }));
+          window.dispatchEvent(new DragEvent('drop', { dataTransfer: d, cancelable: true }));
+        });
+        await page.waitForSelector('[data-detected=pdf]');
+        if (!(await page.locator('.detected .err').innerText()).includes('name says .jpg')) throw new Error('mismatch not reported');
+        if (!(await page.locator('.grid .card').first().innerText()).includes('Merge PDFs')) throw new Error('PDF tools not suggested first');
       },
     };
     const bar = progress(Object.keys(appChecks).length, 'app  ');

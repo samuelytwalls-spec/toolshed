@@ -1,4 +1,5 @@
-import { categories, tools, toolById, accepts } from './registry.js';
+import { categories, tools, toolById } from './registry.js';
+import { classifyFile, classifyText, toolsForKind, KINDS } from '../tools/lib/file-kind.js';
 import { h, toast, btn, panel, formatBytes } from './ui.js';
 import * as store from './store.js';
 
@@ -36,24 +37,38 @@ function homeView() {
   const results = h('div');
   const zone = h('div', { class: 'drop', tabindex: 0 },
     h('h1', {}, 'Private tools that run in your browser'),
-    h('p', {}, 'Drop a file or paste text anywhere on this page to find a tool for it. Nothing is uploaded.'),
+    h('p', {}, 'Drop any file or paste anything on this page. Toolshed detects what it is and shows the tools for it. Nothing is uploaded.'),
     h('p', {}, btn('Choose a file', () => { const i = h('input', { type: 'file' }); i.onchange = () => i.files[0] && suggest({ file: i.files[0] }); i.click(); }, true)),
+    h('div', { class: 'kinds', 'aria-label': 'Detected types' }, Object.entries(KINDS).filter(([k]) => k !== 'other').map(([k, l]) => h('span', { class: 'kind', 'data-kind': k }, l))),
     h('div', { class: 'stats', style: 'justify-content:center' },
       h('div', {}, h('b', {}, tools.length), 'tools'), h('div', {}, h('b', {}, categories.length), 'categories'), h('div', {}, h('b', {}, '0'), 'uploads')));
-  function suggest(ctx) {
-    let list, what;
+  // Detect the dropped file (from its first bytes) or the pasted text, then list the tools for that kind.
+  async function suggest(ctx) {
+    let info, what;
     if (ctx.file) {
-      list = tools.filter(t => accepts(t, ctx.file));
-      what = `${ctx.file.name} (${ctx.file.type || 'unknown type'}, ${formatBytes(ctx.file.size)})`;
+      const head = new Uint8Array(await ctx.file.slice(0, 65536).arrayBuffer());
+      info = classifyFile(head, ctx.file.name, ctx.file.size);
+      what = [ctx.file.name, formatBytes(ctx.file.size)];
     } else {
-      const s = ctx.text.trim();
-      const kind = /^[\[{]/.test(s) ? 'json' : /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*$/.test(s) ? 'jwt' : /^https?:\/\//.test(s) ? 'url' : s.includes(',') && s.includes('\n') ? 'csv' : 'text';
-      list = tools.filter(t => t.accepts?.includes('text/' + kind) || t.accepts?.includes('text/*'));
-      what = `pasted ${kind === 'text' ? 'text' : kind.toUpperCase()} (${ctx.text.length} characters)`;
+      info = classifyText(ctx.text);
+      // Tools that take files get the paste as a file too.
+      ctx = { ...ctx, file: new File([ctx.text], 'pasted.' + info.ext, { type: info.mime }) };
+      what = [`Pasted ${info.label.toLowerCase()}`, `${ctx.text.length.toLocaleString()} characters`];
     }
-    results.replaceChildren(h('h2', {}, `Tools for ${what}`), list.length ? h('div', { class: 'grid' }, list.map(t => {
-      const c = card(t); c.addEventListener('click', () => { pendingCtx = ctx; }); return c;
-    })) : h('p', { class: 'muted' }, 'No tool matches this file type yet.'));
+    const pasted = !!ctx.text;
+    let ids = toolsForKind(info.kind, { text: pasted });
+    if (info.detail === 'jwt') ids = ['jwt', 'base64', ...ids];
+    if (info.detail === 'url') ids = ['url-encode', 'qr-code', ...ids];
+    const list = [...new Set(ids)].map(id => toolById.get(id)).filter(Boolean);
+    zone.querySelectorAll('.kind').forEach(k => k.classList.toggle('on', k.dataset.kind === info.kind));
+    results.replaceChildren(
+      h('div', { class: 'panel detected', 'aria-label': 'Detection result' },
+        h('b', {}, 'Detected: ', h('span', { 'data-detected': info.kind }, info.label)), ' · ', KINDS[info.kind], ' · ', what.join(' · '),
+        info.source === 'name' ? h('div', { class: 'muted' }, 'Recognised by its name only: the content has no known signature.') : '',
+        info.mismatch ? h('div', { class: 'err' }, info.mismatch + '. Tools below are for what it really is.') : ''),
+      list.length ? h('div', { class: 'grid' }, list.map(t => {
+        const c = card(t); c.addEventListener('click', () => { pendingCtx = ctx; }); return c;
+      })) : h('p', { class: 'muted' }, 'No tool handles this type yet.'));
     results.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   homeDrop = suggest;

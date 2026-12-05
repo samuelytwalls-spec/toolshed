@@ -2,6 +2,7 @@
 import { h, btn, panel, row, field, fileDrop, download, table, kvTable, formatBytes, copyText, optionControls } from '../js/ui.js';
 import { crc32, createZip, readZip, extractEntry, methodName } from './lib/zip.js';
 import { detectType, hexDump } from './lib/file-magic.js';
+import { classifyFile, toolsForKind, KINDS } from './lib/file-kind.js';
 import { bytesToBase64, base64ToBytes } from './lib/file-base64.js';
 
 const status = () => ({ out: h('div', { class: 'out', 'aria-live': 'polite' }), err: h('div', { class: 'err' }) });
@@ -101,6 +102,25 @@ export default [
           compare();
         } catch (e) { work.replaceChildren(); err.textContent = e.message; }
       }, { ctx, label: 'Drop a file here or' }), work, panel(field('Expected hash', expected), verdict), err);
+    },
+  },
+  {
+    id: 'file-type', name: 'File Type Detector', desc: 'Find out what files really are from their contents, catch wrong extensions, and jump to the right tools.',
+    keywords: ['detect', 'identify', 'what is this file', 'mime', 'magic bytes', 'extension', 'unknown file'],
+    render(el, ctx) {
+      const { err } = status();
+      const work = h('div');
+      el.append(fileDrop(async files => {
+        err.textContent = ''; work.replaceChildren();
+        try {
+          const rows = await Promise.all(files.map(async f => ({ f, r: classifyFile(new Uint8Array(await f.slice(0, 65536).arrayBuffer()), f.name, f.size) })));
+          work.append(table([['File', 'Size', 'Detected type', 'Kind', 'MIME', 'Extension', 'Open with'],
+            ...rows.map(({ f, r }) => [f.name, formatBytes(f.size), r.label, KINDS[r.kind],
+              r.mime || '—',
+              r.mismatch ? h('span', { class: 'err' }, `.${f.name.split('.').pop()} is wrong, should be .${r.ext}`) : r.source === 'name' ? 'Guessed from the name' : r.ext ? `.${r.ext}` : '—',
+              h('span', {}, toolsForKind(r.kind).slice(0, 3).filter(id => id !== 'file-type').map((id, i) => [i ? ', ' : '', h('a', { href: `#/t/${id}` }, id)]))])]));
+        } catch (e) { err.textContent = e.message; }
+      }, { ctx, multiple: true, label: 'Drop one or more files here or' }), work, err);
     },
   },
   {
