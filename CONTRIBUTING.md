@@ -38,6 +38,10 @@ A category module default-exports an array of tool definitions:
 }
 ```
 
+The home page suggests tools by the detected kind of a dropped file or pasted text (Image, PDF, CSV, JSON,
+ZIP, Text, Audio, Video, SVG, Font). To have a new tool suggested, add its id to `KIND_TOOLS` in
+`tools/lib/file-kind.js`.
+
 Rules:
 
 - Everything runs in the browser. No network requests, no external scripts, fonts or images: the
@@ -57,6 +61,7 @@ Rules:
 npm test               # unit + smoke tests, with progress bars
 npm run test:unit
 npm run test:smoke -- --only=images   # one category or one tool id
+npm run test:dist      # build dist/toolshed.html and run every tool check against it
 ```
 
 The smoke tests use Playwright with Chromium. Install it with `npm i -D playwright && npx playwright install chromium`

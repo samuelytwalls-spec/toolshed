@@ -1,6 +1,9 @@
 // Functional browser checks for security tools. Each receives a Playwright page already on the tool.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+// Expected values are computed in Node, so the checks also work against the single-file build.
+import { WORDS } from '../../tools/lib/wordlist.js';
+import { totp, base32Decode } from '../../tools/lib/otp.js';
 
 const listValues = (page, id) => page.locator(`[data-testid=${id}-list] .out`).allInnerTexts();
 const noError = async page => { for (const t of await page.locator('.tool-body .err').allInnerTexts()) assert.equal(t, ''); };
@@ -23,7 +26,7 @@ export default {
     assert.match(await page.locator('.tool-body .err').innerText(), /from 4 to 128/);
   },
   async passphrase(page) {
-    const words = new Set(await page.evaluate(async () => (await import('./tools/lib/wordlist.js')).WORDS));
+    const words = new Set(WORDS);
     await page.getByLabel('Words', { exact: true }).fill('5');
     await page.getByLabel('Separator').fill('.');
     await page.getByLabel('Capitalize').check();
@@ -110,11 +113,10 @@ export default {
     await noError(page);
   },
   async totp(page) {
-    const expected = secret => page.evaluate(async secret => {
-      const { totp, base32Decode } = await import('./tools/lib/otp.js');
+    const expected = secret => {
       const now = Date.now() / 1000, key = base32Decode(secret);
       return Promise.all([now - 30, now, now + 30].map(async t => (await totp(key, { time: t })).code));
-    }, secret);
+    };
     await page.getByLabel('Secret (Base32) or otpauth:// URI').fill('jbsw y3dp ehpk 3pxp');
     await page.waitForFunction(() => /^\d{6}$/.test(document.querySelector('[data-testid=totp-code]').textContent));
     const code = await page.getByTestId('totp-code').innerText();

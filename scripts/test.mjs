@@ -1,9 +1,9 @@
 // Runs unit tests (tests/unit/*.test.mjs) and browser smoke tests on every tool, with progress bars.
-// Usage: node scripts/test.mjs [--unit] [--smoke] [--only=<tool-id-or-category>]
+// Usage: node scripts/test.mjs [--unit] [--smoke] [--only=<tool-id-or-category>] [--html=dist/toolshed.html]
 import { readdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
-import { join, dirname } from 'node:path';
+import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { progress } from './progress.mjs';
 import { serve } from './serve.mjs';
@@ -34,16 +34,25 @@ if (runSmoke) {
   // Use the project's playwright if installed, otherwise a global one.
   const { chromium } = await import('playwright').catch(() => createRequire(import.meta.url)('playwright'));
   const server = await serve(0);
-  const base = `http://127.0.0.1:${server.address().port}/`;
+  const served = `http://127.0.0.1:${server.address().port}/`;
+  // --html=<file> runs every check against a single-file build opened from disk instead of the served app.
+  const html = args.find(a => a.startsWith('--html='))?.slice(7);
+  const base = html ? pathToFileURL(resolve(html)).href : served;
   const browser = await chromium.launch();
   const context = await browser.newContext({ acceptDownloads: true });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
-  await page.goto(base);
+  await page.goto(served);
   await page.waitForSelector('.drop');
   const ids = await page.evaluate(async () => (await import('./js/registry.js')).tools.map(t => [t.id, t.category]));
+  if (html) {
+    await page.goto(base); await page.waitForSelector('.drop');
+    const shown = await page.locator('.stats b').first().innerText();
+    if (shown !== String(ids.length)) { console.log(`FAIL single file shows ${shown} tools, source has ${ids.length}`); failures++; }
+    console.log(`testing single file ${html}`);
+  }
   // Functional checks contributed per category: tests/smoke/<category>.mjs exports { [toolId]: async (page, ctx) => {} }
   const checks = {};
   for (const f of (await readdir(join(root, 'tests/smoke'))).filter(f => f.endsWith('.mjs')))

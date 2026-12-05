@@ -9,6 +9,11 @@
     "start": "node scripts/serve.mjs 8080",
     "test": "node scripts/test.mjs",
     "test:unit": "node scripts/test.mjs --unit",
-    "test:smoke": "node scripts/test.mjs --smoke"
+    "test:smoke": "node scripts/test.mjs --smoke",
+    "build": "node scripts/build-single.mjs",
+    "test:dist": "node scripts/build-single.mjs && node scripts/test.mjs --smoke --html=dist/toolshed.html"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

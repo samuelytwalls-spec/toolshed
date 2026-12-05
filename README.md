@@ -10,6 +10,9 @@ accounts, cookies, analytics or third-party requests.
   Content-Security-Policy allows the page to load only its own files.
 - **Works offline.** A service worker caches the app after the first visit.
 - **No build step.** Plain HTML, CSS and ES modules. Serve the folder and it runs.
+- **Knows your files.** Drop or paste anything and Toolshed detects what it
+  really is from its content (Image, PDF, CSV, JSON, ZIP, Text, Audio, Video,
+  SVG, Font), warns when the extension is wrong, and shows the tools for it.
 - **Find tools fast.** Search with <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>K</kbd> or <kbd>/</kbd>,
   or drop a file or paste text on the home page to see the tools that handle it.
   Star tools to pin them to your favorites.
@@ -25,6 +28,18 @@ Any static file server works too (`python3 -m http.server`). To host it, copy
 the folder to any static host (GitHub Pages, Netlify, an S3 bucket, nginx).
 Opening `index.html` straight from disk does not work, because browsers block
 ES modules on `file://` URLs.
+
+## Single-file version
+
+Every release includes `toolshed.html`: the whole app, all tools included, in
+one file. Download it and open it in a browser, with no server or install, and it
+works offline. To build it yourself:
+
+```sh
+npm install          # installs esbuild, used only for the build
+npm run build        # writes dist/toolshed.html
+npm run test:dist    # builds, then runs every tool check against that file
+```
 
 ## Test it
 
@@ -113,11 +128,12 @@ The smoke tests need Playwright with Chromium
 - **Border Radius**: Set each corner radius with a live preview and CSS output.
 - **Type Scale**: Generate a modular type scale with CSS custom properties.
 
-### Files (5)
+### Files (6)
 
 - **ZIP Creator**: Pack files into a ZIP archive, stored or compressed.
 - **ZIP Extractor**: List the contents of a ZIP archive and save single files from it.
 - **File Hash**: SHA-1, SHA-256, SHA-384, SHA-512 and CRC-32 checksums of a file, and compare with an expected hash.
+- **File Type Detector**: Find out what files really are from their contents, catch wrong extensions, and jump to the right tools.
 - **File Inspector**: See a file’s size, dates and real type from its magic bytes, with a hex dump of its start.
 - **File ↔ Base64**: Encode a file as Base64 or a data: URL, or turn Base64 back into a file.
 

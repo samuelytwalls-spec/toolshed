@@ -206,4 +206,4 @@ addEventListener('keydown', e => {
 });
 
 // ---------- offline ----------
-if ('serviceWorker' in navigator && location.protocol !== 'file:' && !navigator.webdriver) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol !== 'file:' && !document.documentElement.dataset.singleFile && !navigator.webdriver) navigator.serviceWorker.register('sw.js').catch(() => {});

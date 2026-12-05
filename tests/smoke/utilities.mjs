@@ -1,6 +1,7 @@
 // Functional browser checks for utilities tools. Each receives a Playwright page already on the tool.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { encodeQR } from '../../tools/lib/qr.js';
 
 export default {
   async 'qr-code'(page) {
@@ -15,7 +16,7 @@ export default {
     });
     assert.ok(px.dark > 1000 && px.light > 1000, JSON.stringify(px));
     // SVG download has exactly one square per dark module of the encoded symbol.
-    const expected = await page.evaluate(async () => (await import('./tools/lib/qr.js')).encodeQR('HELLO WORLD', { ec: 'Q' }).modules.flat().filter(Boolean).length);
+    const expected = encodeQR('HELLO WORLD', { ec: 'Q' }).modules.flat().filter(Boolean).length;
     const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download SVG' }).click()]);
     const svg = await readFile(await dl.path(), 'utf8');
     assert.equal(svg.match(/h1v1h-1z/g).length, expected);
